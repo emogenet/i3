@@ -129,6 +129,10 @@ static void handle_enter_notify(xcb_enter_notify_event_t *event, uint32_t full_s
 
     last_timestamp = event->time;
 
+    if (config.strict_focus_follows_mouse) {
+        return;
+    }
+
     DLOG("enter_notify for %08x, mode = %d, detail %d, serial %d\n",
          event->event, event->mode, event->detail, event->sequence);
     DLOG("coordinates %d, %d\n", event->event_x, event->event_y);
@@ -202,6 +206,10 @@ static void handle_enter_notify(xcb_enter_notify_event_t *event, uint32_t full_s
  */
 static void handle_motion_notify(xcb_motion_notify_event_t *event) {
     last_timestamp = event->time;
+
+    if (config.strict_focus_follows_mouse) {
+        return;
+    }
 
     /* Skip events where the pointer was over a child window, we are only
      * interested in events on the root window. */
@@ -1063,6 +1071,12 @@ static bool handle_clientleader_change(Con *con, xcb_get_property_reply_t *prop)
 static void handle_focus_in(xcb_focus_in_event_t *event) {
     DLOG("focus change in, for window 0x%08x\n", event->event);
 
+    if (config.strict_focus_follows_mouse) {
+        /* Client-initiated focus must not reveal/raise another window before
+         * the pointer policy has had a chance to resolve the actual target. */
+        return;
+    }
+
     if (event->event == root) {
         DLOG("Received focus in for root window, refocusing the focused window.\n");
         con_focus(focused);
@@ -1185,7 +1199,7 @@ static void handle_focus_out(xcb_focus_in_event_t *event) {
  *
  */
 static void handle_configure_notify(xcb_configure_notify_event_t *event) {
-    if (event->event != root) {
+    if (event->event != root || (strict_focus_observes_root() && event->window != root)) {
         DLOG("ConfigureNotify for non-root window 0x%08x, ignoring\n", event->event);
         return;
     }
@@ -1408,6 +1422,7 @@ static void property_notify(uint8_t state, xcb_window_t window, xcb_atom_t atom)
  *
  */
 void handle_event(int type, xcb_generic_event_t *event) {
+    strict_focus_handle_event(type, event);
     if (type != XCB_MOTION_NOTIFY) {
         DLOG("event type %d, xkb_base %d\n", type, xkb_base);
     }
@@ -1415,6 +1430,23 @@ void handle_event(int type, xcb_generic_event_t *event) {
     if (randr_base > -1 &&
         type == randr_base + XCB_RANDR_SCREEN_CHANGE_NOTIFY) {
         handle_screen_change(event);
+        return;
+    }
+
+    if (config.strict_focus_follows_mouse && !force_xinerama && randr_base > -1 &&
+        type == randr_base + XCB_RANDR_NOTIFY) {
+        randr_query_outputs();
+        ipc_send_event("output", I3_IPC_EVENT_OUTPUT, "{\"change\":\"unspecified\"}");
+        return;
+    }
+
+    /* Strict mode also subscribes to root SubstructureNotify. These duplicate
+     * the existing StructureNotify events on our frames/clients. Do not count
+     * them twice as withdrawals (also when already queued during a reload).
+     * Synthetic ICCCM withdrawal messages must still reach the old handler. */
+    if (strict_focus_observes_root() && !(event->response_type & 0x80) &&
+        ((type == XCB_UNMAP_NOTIFY && ((xcb_unmap_notify_event_t *)event)->event == root) ||
+         (type == XCB_DESTROY_NOTIFY && ((xcb_destroy_notify_event_t *)event)->event == root))) {
         return;
     }
 
@@ -1482,11 +1514,13 @@ void handle_event(int type, xcb_generic_event_t *event) {
     switch (type) {
         case XCB_KEY_PRESS:
         case XCB_KEY_RELEASE:
+            strict_focus_reconcile();
             handle_key_press((xcb_key_press_event_t *)event);
             break;
 
         case XCB_BUTTON_PRESS:
         case XCB_BUTTON_RELEASE:
+            strict_focus_reconcile();
             handle_button_press((xcb_button_press_event_t *)event);
             break;
 
@@ -1546,6 +1580,7 @@ void handle_event(int type, xcb_generic_event_t *event) {
         case XCB_PROPERTY_NOTIFY: {
             xcb_property_notify_event_t *e = (xcb_property_notify_event_t *)event;
             last_timestamp = e->time;
+            strict_focus_property_notify(e);
             property_notify(e->state, e->window, e->atom);
             break;
         }

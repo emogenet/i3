@@ -121,9 +121,12 @@ struct Config {
 
     /** By default, focus follows mouse. If the user explicitly wants to
      * turn this off (and instead rely only on the keyboard for changing
-     * focus), we allow them to do this with this relatively special option.
-     * It is not planned to add any different focus models. */
+     * focus), they can disable the legacy mouse-focus behavior here. */
     bool disable_focus_follows_mouse;
+
+    /** The pointer owns focus, including after changes to the desktop.
+     * Overrides the legacy focus policy and focus-driven pointer warping. */
+    bool strict_focus_follows_mouse;
 
     /** By default, when switching focus to a window on a different output
      * (e.g. focusing a window on workspace 3 on output VGA-1, coming from

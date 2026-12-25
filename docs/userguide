@@ -1199,6 +1199,48 @@ focus_follows_mouse yes|no
 focus_follows_mouse no
 ----------------------
 
+=== Strict focus follows mouse
+
+With +strict-focus-follows-mouse yes+, the window under the pointer owns focus.
+i3 rechecks the pointer after desktop changes, including fullscreen transitions,
+workspace switches, window opening/closing, and output changes. Moving onto a
+tab or stacked title selects that title's window or container.
+
+This option defaults to +no+. When enabled, it overrides +focus_follows_mouse+
+and focus requests from commands, applications, or remembered focus. A command
+can still change what is displayed. i3 then determines focus from the resulting
+desktop. Focus changes never warp the pointer, regardless of +mouse_warping+.
+Hovering a floating window focuses it without raising it.
+
+On the bare desktop or a dock, no application receives keyboard focus. After
+an i3 move or resize, i3 checks the pointer again. Disabling strict mode
+restores the usual focus and pointer-warping settings.
+
+When the pointer enters an unmanaged popup, i3 follows the +WM_TRANSIENT_FOR+
+chain to find its owning window. If i3 finds a mapped application window,
+it uses that window as the focus target.
+
+Some applications keep keyboard focus on their main window while displaying
+a separate menu without an owner hint. If i3 cannot resolve an owner for an
+override-redirect menu, it leaves both the focused container and X11 keyboard
+focus unchanged. This lets you move from a toolbar button into the menu
+without causing the application to lose focus and close the menu. When the
+menu closes or the pointer leaves it, i3 checks the pointer again.
+
+This fallback applies to menus that list +_NET_WM_WINDOW_TYPE_MENU+,
++_NET_WM_WINDOW_TYPE_POPUP_MENU+, or +_NET_WM_WINDOW_TYPE_DROPDOWN_MENU+
+in +_NET_WM_WINDOW_TYPE+. It requires no additional configuration.
+
+With XInput 2.1 or later, strict mode also observes pointer motion while another
+application holds a pointer grab, so crossing window borders still updates
+focus. The application's grab is preserved. Without this extension, i3 logs
+that motion during application grabs cannot be observed.
+
+*Syntax*:
+---------------------------------
+strict-focus-follows-mouse yes|no
+---------------------------------
+
 === Mouse warping
 
 By default, when switching focus to a window on a different output (e.g.

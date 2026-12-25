@@ -131,7 +131,17 @@ static void xcb_prepare_cb(EV_P_ ev_prepare *w, int revents) {
        sleeps. */
     xcb_generic_event_t *event;
 
-    while ((event = xcb_poll_for_event(conn)) != NULL) {
+    for (;;) {
+        event = xcb_poll_for_event(conn);
+        if (event == NULL) {
+            strict_focus_reconcile();
+            /* A synchronous pointer query can read events into XCB's queue.
+             * Drain those too: the socket may no longer be readable. */
+            event = xcb_poll_for_queued_event(conn);
+            if (event == NULL) {
+                break;
+            }
+        }
         if (event->response_type == 0) {
             if (event_is_ignored(ENSURE_FULL_SEQUENCE(event->full_sequence), 0)) {
                 DLOG("Expected X11 Error received for sequence %x\n", event->sequence);
@@ -163,6 +173,7 @@ static void xcb_prepare_cb(EV_P_ ev_prepare *w, int revents) {
  */
 void main_set_x11_cb(bool enable) {
     DLOG("Setting main X11 callback to enabled=%d\n", enable);
+    strict_focus_suspend(!enable);
     if (enable) {
         ev_prepare_start(main_loop, xcb_prepare);
         /* Trigger the watcher explicitly to handle all remaining X11 events.

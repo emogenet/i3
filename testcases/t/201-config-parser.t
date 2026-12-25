@@ -378,6 +378,28 @@ is(parser_calls($config),
    'focus_follows_mouse ok');
 
 ################################################################################
+# strict-focus-follows-mouse
+################################################################################
+
+$config = <<'EOT';
+strict-focus-follows-mouse yes
+strict-focus-follows-mouse no
+strict-focus-follows-mouse on
+strict-focus-follows-mouse off
+EOT
+
+$expected = <<'EOT';
+cfg_strict_focus_follows_mouse(yes)
+cfg_strict_focus_follows_mouse(no)
+cfg_strict_focus_follows_mouse(on)
+cfg_strict_focus_follows_mouse(off)
+EOT
+
+is(parser_calls($config),
+   $expected,
+   'strict-focus-follows-mouse ok');
+
+################################################################################
 # mouse_warping
 ################################################################################
 
@@ -534,6 +556,7 @@ my $expected_all_tokens = "ERROR: CONFIG: Expected one of these tokens: <end>, '
         assign
         no_focus
         focus_follows_mouse
+        strict-focus-follows-mouse
         mouse_warping
         focus_wrapping
         force_focus_wrapping

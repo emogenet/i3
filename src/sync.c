@@ -10,6 +10,7 @@
 #include "all.h"
 
 void sync_respond(xcb_window_t window, uint32_t rnd) {
+    strict_focus_reconcile();
     DLOG("[i3 sync protocol] Sending random value %d back to X11 window 0x%08x\n", rnd, window);
 
     void *reply = scalloc(32, 1);

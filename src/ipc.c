@@ -221,6 +221,8 @@ IPC_HANDLER(run_command) {
 
     command_result_free(result);
 
+    strict_focus_reconcile();
+
     const unsigned char *reply;
     ylength length;
     yajl_gen_get_buf(gen, &reply, &length);
