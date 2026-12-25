@@ -1832,7 +1832,7 @@ void cmd_move_window_to_position(I3_CMD, const long x, const char *mode_x, const
 
         newrect.x = mode_x && strcmp(mode_x, "ppt") == 0 ? output->rect.width * ((double)x / 100.0) : x;
         newrect.y = mode_y && strcmp(mode_y, "ppt") == 0 ? output->rect.height * ((double)y / 100.0) : y;
-        DLOG("moving to position %d %s %d %s\n", newrect.x, mode_x, newrect.y, mode_y);
+        DLOG("moving to position %d %s %d %s\n", newrect.x, mode_x ? mode_x : "px", newrect.y, mode_y ? mode_y : "px");
 
         if (!floating_reposition(current->con->parent, newrect)) {
             yerror("Cannot move window/container out of bounds.");

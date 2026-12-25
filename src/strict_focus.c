@@ -8,7 +8,6 @@
  */
 #include "all.h"
 #include <string.h>
-#include <xcb/xinput.h>
 
 static bool suspended;
 static bool watching_substructure;
@@ -18,52 +17,28 @@ static xcb_timestamp_t take_focus_time;
 static uint32_t take_focus_sequence;
 static xcb_window_t requested_window;
 static xcb_window_t requested_from;
-static bool input_checked;
-static bool input_available;
-static bool watching_raw_motion;
+static xcb_window_t motion_frame;
+static xcb_window_t motion_client;
+static bool motion_seen;
 
-/* An application can retain a pointer grab after fullscreen or a menu closes.
- * Core crossing/motion events then go to that client, leaving i3 unaware that
- * the pointer entered another window. XI 2.1 delivers raw motion to root-window
- * subscribers even during another client's grab. We only use it to wake the
- * normal event loop: its final reconciliation queries the actual pointer,
- * rather than interpreting raw device deltas or stealing the client's grab. */
-static void watch_raw_motion(bool enable) {
-    if (enable == watching_raw_motion) {
+void strict_focus_invalidate(void) {
+    motion_frame = motion_client = XCB_NONE;
+    motion_seen = false;
+}
+
+static bool motion_target_matches(void) {
+    return config.strict_focus_follows_mouse && !suspended && motion_frame != XCB_NONE &&
+           focused != NULL && focused->mapped && focused->frame.id == motion_frame &&
+           focused->window != NULL && focused->window->id == motion_client &&
+           focused_id == motion_client;
+}
+
+void strict_focus_reconcile_events(void) {
+    if (motion_seen && motion_target_matches()) {
+        motion_seen = false;
         return;
     }
-    if (!input_checked) {
-        input_checked = true;
-        const xcb_query_extension_reply_t *ext = xcb_get_extension_data(conn, &xcb_input_id);
-        if (ext != NULL && ext->present) {
-            xcb_input_xi_query_version_reply_t *version = xcb_input_xi_query_version_reply(
-                conn, xcb_input_xi_query_version(conn, 2, 1), NULL);
-            input_available = version != NULL &&
-                              (version->major_version > 2 ||
-                               (version->major_version == 2 && version->minor_version >= 1));
-            free(version);
-        }
-        if (!input_available) {
-            ELOG("Strict focus cannot observe motion during application pointer grabs: XInput 2.1 is unavailable.\n");
-        }
-    }
-    if (!input_available) {
-        return;
-    }
-    struct {
-        xcb_input_event_mask_t header;
-        uint32_t bits;
-    } mask = {
-        .header = {.deviceid = XCB_INPUT_DEVICE_ALL_MASTER, .mask_len = 1},
-        .bits = enable ? XCB_INPUT_XI_EVENT_MASK_RAW_MOTION : 0,
-    };
-    xcb_generic_error_t *error = xcb_request_check(conn, xcb_input_xi_select_events_checked(conn, root, 1, &mask.header));
-    if (error != NULL) {
-        ELOG("Could not update strict-focus raw motion subscription (X error %d).\n", error->error_code);
-        free(error);
-        return;
-    }
-    watching_raw_motion = enable;
+    strict_focus_reconcile();
 }
 
 typedef struct popup_watch {
@@ -100,6 +75,20 @@ static void watch_popup(xcb_window_t window) {
 }
 
 void strict_focus_handle_event(int type, xcb_generic_event_t *event) {
+    /* Classify before legacy filtering, including ignored crossings, focus
+     * notifications and extension events. Never trust synthetic motion or a
+     * frame alone: titles can share a frame, and grabs can redirect input. */
+    xcb_motion_notify_event_t *motion = (xcb_motion_notify_event_t *)event;
+    if (type == XCB_MOTION_NOTIFY && !(event->response_type & 0x80) &&
+        motion_target_matches() && motion->same_screen && motion->root == root &&
+        motion->event == motion_frame && motion->child == motion_client &&
+        !(motion->state & (XCB_BUTTON_MASK_1 | XCB_BUTTON_MASK_2 | XCB_BUTTON_MASK_3 |
+                           XCB_BUTTON_MASK_4 | XCB_BUTTON_MASK_5))) {
+        motion_seen = true;
+    } else {
+        strict_focus_invalidate();
+    }
+
     if (type == XCB_MAP_NOTIFY && config.strict_focus_follows_mouse) {
         xcb_map_notify_event_t *map = (xcb_map_notify_event_t *)event;
         if (map->event == root && map->override_redirect) {
@@ -149,6 +138,7 @@ bool strict_focus_observes_root(void) {
 }
 
 void strict_focus_suspend(bool suspend) {
+    strict_focus_invalidate();
     suspended = suspend;
 }
 
@@ -281,6 +271,8 @@ static bool focus_belongs_to(xcb_window_t actual, xcb_window_t wanted) {
 }
 
 void strict_focus_reconcile(void) {
+    /* Commands, empty batches and local mutations must not reuse motion state. */
+    strict_focus_invalidate();
     if (suspended) {
         return;
     }
@@ -289,7 +281,6 @@ void strict_focus_reconcile(void) {
      * without a MapRequest. Observe these changes too, including after reload. */
     if (watching_substructure != config.strict_focus_follows_mouse) {
         watching_substructure = config.strict_focus_follows_mouse;
-        watch_raw_motion(watching_substructure);
         observed_substructure |= watching_substructure;
         uint32_t mask = ROOT_EVENT_MASK |
                         (watching_substructure ? XCB_EVENT_MASK_SUBSTRUCTURE_NOTIFY : 0);
@@ -390,6 +381,15 @@ void strict_focus_reconcile(void) {
         }
         x_push_focus(owns_focus);
         xcb_flush(conn);
+        /* Arm only after observing actual focus, not merely requesting it.
+         * Exclude popups, protocol handshakes, child focus and shaped clients.
+         * Any events read while querying will invalidate this on dispatch. */
+        if (owns_focus && actual == wanted && under_pointer == target->frame.id &&
+            target->mapped && target->window != NULL && !accepts_via_protocol &&
+            !target->window->shaped && !target->window->input_shaped && focused_id == wanted) {
+            motion_frame = target->frame.id;
+            motion_client = wanted;
+        }
         return;
     }
 }

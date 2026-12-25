@@ -1208,13 +1208,14 @@ tab or stacked title selects that title's window or container.
 
 This option defaults to +no+. When enabled, it overrides +focus_follows_mouse+
 and focus requests from commands, applications, or remembered focus. A command
-can still change what is displayed. i3 then determines focus from the resulting
+can still change what is displayed; focus is then determined from the resulting
 desktop. Focus changes never warp the pointer, regardless of +mouse_warping+.
 Hovering a floating window focuses it without raising it.
 
-On the bare desktop or a dock, no application receives keyboard focus. After
-an i3 move or resize, i3 checks the pointer again. Disabling strict mode
-restores the usual focus and pointer-warping settings.
+On bare desktop or a dock, no application receives keyboard focus. Native popup
+input grabs continue to belong to the application; i3 reconciles focus when its
+own move/resize operation finishes. When this option is disabled, the existing
+focus and pointer-warping settings retain their usual behavior.
 
 When the pointer enters an unmanaged popup, i3 follows the +WM_TRANSIENT_FOR+
 chain to find its owning window. If i3 finds a mapped application window,
@@ -1231,10 +1232,9 @@ This fallback applies to menus that list +_NET_WM_WINDOW_TYPE_MENU+,
 +_NET_WM_WINDOW_TYPE_POPUP_MENU+, or +_NET_WM_WINDOW_TYPE_DROPDOWN_MENU+
 in +_NET_WM_WINDOW_TYPE+. It requires no additional configuration.
 
-With XInput 2.1 or later, strict mode also observes pointer motion while another
-application holds a pointer grab, so crossing window borders still updates
-focus. The application's grab is preserved. Without this extension, i3 logs
-that motion during application grabs cannot be observed.
+An application holding a pointer grab can prevent i3 from receiving mouse
+movement notifications. Focus tracking during such a grab is not guaranteed;
+i3 rechecks focus when the grab is released.
 
 *Syntax*:
 ---------------------------------

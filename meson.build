@@ -308,7 +308,6 @@ iconv_dep = cc.find_library('iconv', required: false)
 libsn_dep = dependency('libstartup-notification-1.0', method: 'pkg-config')
 xcb_dep = dependency('xcb', method: 'pkg-config')
 xcb_xkb_dep = dependency('xcb-xkb', method: 'pkg-config')
-xcb_xinput_dep = dependency('xcb-xinput', method: 'pkg-config')
 xcb_xinerama_dep = dependency('xcb-xinerama', method: 'pkg-config')
 xcb_randr_dep = dependency('xcb-randr', method: 'pkg-config')
 xcb_shape_dep = dependency('xcb-shape', method: 'pkg-config')
@@ -414,6 +413,7 @@ i3srcs = [
   'src/sd-daemon.c',
   'src/sighandler.c',
   'src/startup.c',
+  'src/strict_focus.c',
   'src/sync.c',
   'src/tiling_drag.c',
   'src/tree.c',
@@ -422,7 +422,6 @@ i3srcs = [
   'src/window.c',
   'src/workspace.c',
   'src/x.c',
-  'src/strict_focus.c',
   'src/xcb.c',
   'src/xcursor.c',
   'src/xinerama.c',
@@ -495,7 +494,7 @@ executable(
   i3srcs,
   install: true,
   include_directories: inc,
-  dependencies: common_deps + [xcb_xinput_dep],
+  dependencies: common_deps,
   link_with: libi3,
 )
 

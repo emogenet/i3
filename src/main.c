@@ -134,7 +134,7 @@ static void xcb_prepare_cb(EV_P_ ev_prepare *w, int revents) {
     for (;;) {
         event = xcb_poll_for_event(conn);
         if (event == NULL) {
-            strict_focus_reconcile();
+            strict_focus_reconcile_events();
             /* A synchronous pointer query can read events into XCB's queue.
              * Drain those too: the socket may no longer be readable. */
             event = xcb_poll_for_queued_event(conn);
@@ -143,6 +143,7 @@ static void xcb_prepare_cb(EV_P_ ev_prepare *w, int revents) {
             }
         }
         if (event->response_type == 0) {
+            strict_focus_invalidate();
             if (event_is_ignored(ENSURE_FULL_SEQUENCE(event->full_sequence), 0)) {
                 DLOG("Expected X11 Error received for sequence %x\n", event->sequence);
             } else {

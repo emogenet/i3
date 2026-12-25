@@ -1271,6 +1271,7 @@ static bool is_con_attached(Con *con) {
  * Commit input focus without changing window geometry or stacking.
  */
 void x_push_focus(bool preserve_input) {
+    strict_focus_invalidate();
     uint32_t values[1];
     const xcb_timestamp_t focus_time = config.strict_focus_follows_mouse ? XCB_CURRENT_TIME : last_timestamp;
     xcb_window_t to_focus = focused->frame.id;
@@ -1357,6 +1358,7 @@ void x_push_focus(bool preserve_input) {
  *
  */
 void x_push_changes(Con *con) {
+    strict_focus_invalidate();
     con_state *state;
     xcb_query_pointer_cookie_t pointercookie;
 
@@ -1593,6 +1595,7 @@ void x_set_warp_to(Rect *rect) {
  *
  */
 void x_mask_event_mask(uint32_t mask) {
+    strict_focus_invalidate();
     uint32_t values[] = {FRAME_EVENT_MASK & mask};
 
     con_state *state;

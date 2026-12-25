@@ -11,6 +11,8 @@ focus_follows_mouse yes
 strict-focus-follows-mouse yes
 CONFIG
 use Time::HiRes qw(time);
+# X11::XCB 0.19 does not export this core X11 event constant.
+use constant FOCUS_OUT => 10;
 
 my $other = X11::XCB::Connection->new;
 my $ws = fresh_workspace;
@@ -59,7 +61,7 @@ sub enter_menu {
     my $lost = 0;
     wait_for_event 4, sub {
         my ($event) = @_;
-        if ($event->{response_type} == X11::XCB::FOCUS_OUT && $event->{event} == $app->id) {
+        if ($event->{response_type} == FOCUS_OUT && $event->{event} == $app->id) {
             $lost++;
         }
         return 0 unless $event->{response_type} == (X11::XCB::CLIENT_MESSAGE | 0x80);

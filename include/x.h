@@ -96,9 +96,12 @@ void x_push_node(Con *con);
  */
 void x_push_changes(Con *con);
 
-/** Apply keyboard focus and its EWMH/IPC notifications. In strict mode this is
+/**
+ * Apply keyboard focus and its EWMH/IPC notifications. In strict mode this is
  * called only after the final X11 scene has been queried. preserve_input keeps
- * valid toolkit child/popup focus while updating i3's EWMH/IPC state. */
+ * valid toolkit child/popup focus while updating i3's EWMH/IPC state.
+ *
+ */
 void x_push_focus(bool preserve_input);
 
 /**
